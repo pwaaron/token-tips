@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Understanding AI Tokens &amp; Costs — Internal Training</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%232563eb'/><text x='16' y='23' text-anchor='middle' font-size='20' fill='white' font-family='sans-serif'>T</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ========== NAV ========== -->
+<nav>
+  <div class="container">
+    <span class="nav-brand">Token Training</span>
+    <a href="#hero">How AI Reads Text</a>
+    <a href="#playground">Token Playground</a>
+    <a href="#reread-tax">The Re-Read Tax</a>
+    <a href="#cut-costs">Cut Your Costs</a>
+    <a href="#cheat-sheet">Cheat Sheet</a>
+  </div>
+</nav>
+
+<!-- ========== SECTION 0: HERO ========== -->
+<section id="hero">
+  <div class="container">
+    <div class="animate-on-scroll">
+      <h1>How Does AI Actually Read Your Text?</h1>
+      <p>You type in plain English. But the AI does not read words the way you do. It breaks your text into small chunks called <strong>tokens</strong> — and every single token costs money.</p>
+    </div>
+
+    <!-- Token split animation -->
+    <div class="card card--interactive animate-on-scroll" style="margin-top:var(--space-xl)">
+      <h3>What you type vs. what the AI sees</h3>
+      <div class="grid-2" style="margin-top:var(--space-md)">
+        <div>
+          <div class="side-label">What you type</div>
+          <p id="hero-original" style="font-size:1.1rem;padding:var(--space-md);background:var(--color-bg);border-radius:var(--radius);min-height:60px">Summarize the attached project report for the steering committee.</p>
+        </div>
+        <div>
+          <div class="side-label">What the AI sees</div>
+          <div id="hero-tokens" class="token-split-container" style="padding:var(--space-md);background:var(--color-bg);border-radius:var(--radius);min-height:60px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analogy -->
+    <div class="animate-on-scroll" style="margin-top:var(--space-xl)">
+      <div class="analogy-row">
+        <div class="analogy-item">
+          <div class="analogy-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div><strong>You</strong> read <strong>words</strong></div>
+        </div>
+        <div class="analogy-equals">=</div>
+        <div class="analogy-item">
+          <div class="analogy-icon" style="background:var(--color-warning-light);color:var(--color-warning)">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>
+          </div>
+          <div><strong>AI</strong> reads <strong>tokens</strong></div>
+        </div>
+      </div>
+      <p style="text-align:center;color:var(--color-text-muted)">A token is roughly 3–4 characters. Common short words are one token. Longer or unusual words get split into multiple tokens. Every token the AI reads or writes adds to your bill.</p>
+    </div>
+
+    <!-- Quiz -->
+    <div class="card card--interactive animate-on-scroll" style="margin-top:var(--space-xl)">
+      <h3>Quick intuition check</h3>
+      <p>Which sentence uses the <strong>most</strong> tokens? Click to guess, then reveal the answer.</p>
+      <div id="quiz-options" style="display:flex;flex-direction:column;gap:var(--space-sm)"></div>
+      <div id="quiz-result" style="margin-top:var(--space-md);display:none"></div>
+      <div class="btn-group no-print" style="margin-top:var(--space-md)">
+        <button class="btn btn--primary" id="quiz-reveal-btn" onclick="revealQuiz()" disabled>Reveal answer</button>
+        <button class="btn btn--outline" onclick="resetQuiz()">Reset</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== SECTION 1: PLAYGROUND ========== -->
+<section id="playground">
+  <div class="container">
+    <div class="animate-on-scroll">
+      <h2>Token Playground</h2>
+      <p>Type or paste any text below to see approximately how many tokens it uses and what it would cost.</p>
+    </div>
+
+    <div class="card card--interactive animate-on-scroll">
+      <div class="btn-group no-print" style="margin-bottom:var(--space-md)">
+        <span style="font-size:0.85rem;color:var(--color-text-muted);align-self:center">Try an example:</span>
+        <button class="btn btn--outline btn--small" onclick="loadExample(0)">Casual chat</button>
+        <button class="btn btn--outline btn--small" onclick="loadExample(1)">Professional brief</button>
+        <button class="btn btn--outline btn--small" onclick="loadExample(2)">Email thread</button>
+      </div>
+
+      <textarea id="playground-input" placeholder="Type or paste your text here...">Summarize the attached project report into 5 bullet points. Focus on milestone progress, key risks, and next steps. Keep it under 200 words for a steering committee audience.</textarea>
+
+      <div style="margin-top:var(--space-md)">
+        <div class="side-label">Token breakdown</div>
+        <div id="playground-tokens" style="padding:var(--space-md);background:var(--color-bg);border-radius:var(--radius);min-height:50px;max-height:200px;overflow-y:auto"></div>
+      </div>
+
+      <div style="margin-top:var(--space-lg)">
+        <div class="side-label">Select model for pricing</div>
+        <div class="model-toggle" id="model-toggle" role="tablist">
+          <button role="tab" data-model="haiku" onclick="setModel('haiku')">Haiku ($0.80 / $4)</button>
+          <button role="tab" data-model="sonnet" onclick="setModel('sonnet')" class="active">Sonnet ($3 / $15)</button>
+          <button role="tab" data-model="opus" onclick="setModel('opus')">Opus ($15 / $75)</button>
+        </div>
+        <small>Input / Output cost per million tokens</small>
+      </div>
+
+      <div style="margin-top:var(--space-lg)">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <div class="side-label">Estimated AI response length</div>
+          <span id="slider-label" style="font-size:0.9rem;font-weight:600;color:var(--color-accent)">2.0x your input</span>
+        </div>
+        <input type="range" id="response-slider" min="0.5" max="5" step="0.5" value="2" oninput="updatePlayground()">
+        <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--color-text-muted)">
+          <span>0.5x (short reply)</span><span>5x (detailed reply)</span>
+        </div>
+      </div>
+
+      <div class="stats-row" style="margin-top:var(--space-lg)">
+        <div class="stat-box"><span class="stat-value" id="stat-tokens">0</span><span class="stat-label">Input tokens</span></div>
+        <div class="stat-box"><span class="stat-value" id="stat-output">0</span><span class="stat-label">Est. output tokens</span></div>
+        <div class="stat-box"><span class="stat-value" id="stat-input-cost">$0</span><span class="stat-label">Input cost</span></div>
+        <div class="stat-box"><span class="stat-value" id="stat-output-cost">$0</span><span class="stat-label">Output cost</span></div>
+        <div class="stat-box" style="border-color:var(--color-accent)"><span class="stat-value" id="stat-total-cost">$0</span><span class="stat-label">Total cost</span></div>
+      </div>
+
+      <div class="callout">These are approximations for learning purposes. Actual tokenization uses an algorithm called BPE (Byte Pair Encoding). The goal here is to build your intuition, not provide exact numbers.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== SECTION 2: RE-READ TAX ========== -->
+<section id="reread-tax">
+  <div class="container">
+    <div class="animate-on-scroll">
+      <h2>The Re-Read Tax: Why Message #10 Costs More Than Message #1</h2>
+      <p>Every time you send a message in a conversation, the AI re-reads <em>every previous message from the start</em>. It is like writing a longer and longer letter each time, copying everything said before and adding your new sentence at the end.</p>
+    </div>
+
+    <div class="scroll-sim animate-on-scroll" id="reread-sim">
+      <div class="scroll-hint">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        <span>Scroll to explore this simulation</span>
+      </div>
+      <div class="scroll-sim__track" style="min-height:300vh">
+        <div class="scroll-sim__sticky">
+          <div class="grid-6040">
+            <div>
+              <div class="side-label">Conversation</div>
+              <div class="sim-chat" id="reread-chat"></div>
+            </div>
+            <div>
+              <div class="sim-dashboard" id="reread-dashboard">
+                <h4>Cost Dashboard (Sonnet)</h4>
+                <div class="sim-stats">
+                  <div class="sim-stat"><span class="sim-stat__value" id="reread-turn-count">0</span><span class="sim-stat__label">Turns</span></div>
+                  <div class="sim-stat"><span class="sim-stat__value" id="reread-tokens-this">0</span><span class="sim-stat__label">Tokens this turn</span></div>
+                  <div class="sim-stat"><span class="sim-stat__value" id="reread-tokens-total">0</span><span class="sim-stat__label">Total tokens spent</span></div>
+                  <div class="sim-stat sim-stat--accent"><span class="sim-stat__value" id="reread-cost-total">$0</span><span class="sim-stat__label">Cumulative cost</span></div>
+                </div>
+                <div class="sim-table-wrap">
+                  <table class="sim-table">
+                    <thead><tr><th>Turn</th><th>This turn</th><th>Cost</th><th>Cumul.</th><th>Cumul. $</th></tr></thead>
+                    <tbody id="reread-table-body"></tbody>
+                  </table>
+                </div>
+                <div class="chart-container"><svg id="reread-chart" viewBox="0 0 300 200"></svg></div>
+              </div>
+            </div>
+          </div>
+          <div class="scroll-sim__progress-bar"><div class="scroll-sim__progress-fill"></div></div>
+        </div>
+      </div>
+      <div id="reread-callout" class="callout callout--danger sim-callout" style="opacity:0"></div>
+    </div>
+
+    <div class="callout callout--danger animate-on-scroll" style="margin-top:var(--space-lg)">
+      <strong>Key insight</strong>
+      Every message you send includes the ENTIRE conversation history. The AI re-reads everything from the start, every single time. This is why a 20-message conversation costs far more than 20 times the cost of a single message.
+    </div>
+  </div>
+</section>
+
+<!-- ========== SECTION 3: CUT COSTS ========== -->
+<section id="cut-costs">
+  <div class="container">
+    <div class="animate-on-scroll">
+      <h2>7 Ways to Cut Your AI Costs</h2>
+      <p>Now that you understand how tokens and the re-read tax work, here are concrete strategies to spend less while getting better results.</p>
+    </div>
+
+    <!-- ===== TIP 1: BRIEF NOT CHAT ===== -->
+    <article class="card card--interactive animate-on-scroll" id="tip1">
+      <h3>Tip 1: Write a Brief, Not a Chat</h3>
+      <p>Imagine hiring an expert contractor. You would send a detailed brief upfront — not a chain of back-and-forth emails asking one question at a time.</p>
+
+      <div class="tip-compare">
+        <div class="tip-compare__side tip-compare__side--bad">
+          <div class="side-label side-label--expensive">Expensive</div>
+          <div style="font-size:2rem;margin:var(--space-sm) 0">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" style="display:inline"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          </div>
+          <div style="font-size:0.85rem;color:var(--color-danger)">6 emails back and forth</div>
+        </div>
+        <div class="tip-compare__side tip-compare__side--good">
+          <div class="side-label side-label--savings">Cost-effective</div>
+          <div style="font-size:2rem;margin:var(--space-sm) 0">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" style="display:inline"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          </div>
+          <div style="font-size:0.85rem;color:var(--color-success)">1 detailed brief</div>
+        </div>
+      </div>
+
+      <!-- Scroll-driven simulation -->
+      <div class="scroll-sim" id="tip1-sim">
+        <div class="scroll-hint">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          <span>Scroll to compare</span>
+        </div>
+        <div class="scroll-sim__track" style="min-height:250vh">
+          <div class="scroll-sim__sticky">
+            <div class="grid-2">
+              <div>
+                <div class="side-label side-label--expensive">Back-and-forth approach</div>
+                <div class="sim-chat" id="tip1-chat" style="min-height:180px;max-height:260px"></div>
+                <div style="display:flex;justify-content:space-between;margin-top:var(--space-sm);font-size:0.85rem">
+                  <span>Tokens: <strong id="tip1-bf-tokens">0</strong></span>
+                  <span>Cost: <strong id="tip1-bf-cost">$0</strong></span>
+                </div>
+              </div>
+              <div>
+                <div class="side-label side-label--savings">Single-shot brief</div>
+                <div id="tip1-single" style="padding:var(--space-md);background:var(--color-bg);border-radius:var(--radius);min-height:180px;max-height:260px;overflow-y:auto;font-size:0.88rem"></div>
+                <div style="display:flex;justify-content:space-between;margin-top:var(--space-sm);font-size:0.85rem">
+                  <span>Tokens: <strong id="tip1-ss-tokens">0</strong></span>
+                  <span>Cost: <strong id="tip1-ss-cost">$0</strong></span>
+                </div>
+              </div>
+            </div>
+            <div class="comparison-bar" id="tip1-savings" style="display:none">
+              <span class="savings" id="tip1-savings-text"></span>
+            </div>
+            <div class="scroll-sim__progress-bar"><div class="scroll-sim__progress-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tips accordion -->
+      <div style="margin-top:var(--space-lg)">
+        <div class="accordion-item">
+          <button class="accordion-header" onclick="toggleAccordion(this)">Draft in a free tool first, then paste into the paid tool</button>
+          <div class="accordion-body"><div class="accordion-body-inner">
+            <p>Use a free tool (like ChatGPT free tier or Gemini) to iterate on your prompt. Refine the wording, test approaches, get it right. Then paste the final version into your paid tool for execution.</p>
+            <div style="display:flex;align-items:center;gap:var(--space-md);flex-wrap:wrap;margin-top:var(--space-sm)">
+              <div style="padding:var(--space-sm) var(--space-md);background:var(--color-bg);border-radius:var(--radius);font-size:0.85rem">Free tool (iterate)</div>
+              <span style="font-size:1.2rem">&#8594;</span>
+              <div style="padding:var(--space-sm) var(--space-md);background:var(--color-warning-light);border-radius:var(--radius);font-size:0.85rem">Refine</div>
+              <span style="font-size:1.2rem">&#8594;</span>
+              <div style="padding:var(--space-sm) var(--space-md);background:var(--color-success-light);border-radius:var(--radius);font-size:0.85rem">Paid tool (execute once)</div>
+            </div>
+          </div></div>
+        </div>
+        <div class="accordion-item">
+          <button class="accordion-header" onclick="toggleAccordion(this)">Plan before execute: ask the AI to plan first, then approve</button>
+          <div class="accordion-body"><div class="accordion-body-inner">
+            <p>When using Cowork or Claude Code, ask the AI to create a plan before doing work. Review carefully. Only approve once you are satisfied.</p>
+            <div style="display:flex;align-items:center;gap:var(--space-md);flex-wrap:wrap;margin-top:var(--space-sm)">
+              <div style="padding:var(--space-sm) var(--space-md);background:var(--color-accent-light);border-radius:var(--radius);font-size:0.85rem">1. Plan</div>
+              <span style="font-size:1.2rem">&#8594;</span>
+              <div style="padding:var(--space-sm) var(--space-md);background:var(--color-warning-light);border-radius:var(--radius);font-size:0.85rem;border:2px dashed var(--color-warning)">2. Review checkpoint</div>
+              <span style="font-size:1.2rem">&#8594;</span>
+              <div style="padding:var(--space-sm) var(--space-md);background:var(--color-success-light);border-radius:var(--radius);font-size:0.85rem">3. Execute</div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="callout callout--success"><strong>Key takeaway</strong> One well-crafted prompt almost always costs less than a back-and-forth conversation that arrives at the same result.</div>
+    </article>
+
+    <!-- ===== TIP 2: OUTPUT LENGTH (NEW) ===== -->
+    <article class="card card--interactive animate-on-scroll" id="tip2">
+      <h3>Tip 2: Tell the AI How Long to Talk</h3>
+      <p>Output tokens cost 5x more than input tokens on Sonnet ($15 per million vs $3 per million). Most people never specify a length, so the AI writes 400 words when 3 sentences would do.</p>
+
+      <!-- Output cost explainer -->
+      <div class="card" style="background:var(--color-bg);margin:var(--space-lg) 0">
+        <h4>Why output costs dominate your bill</h4>
+        <div class="cost-bars">
+          <div class="cost-bar-row">
+            <div class="cost-bar-label">What you type (input)</div>
+            <div class="cost-bar" style="width:60px;background:var(--color-accent)">$3</div>
+            <span style="font-size:0.8rem;color:var(--color-text-muted)">per million tokens</span>
+          </div>
+          <div class="cost-bar-row">
+            <div class="cost-bar-label">What AI writes (output)</div>
+            <div class="cost-bar" style="width:300px;background:var(--color-danger)">$15</div>
+            <span style="font-size:0.8rem;color:var(--color-text-muted)">per million tokens (5x more)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scroll-driven versions -->
+      <div class="scroll-sim" id="tip2-sim">
+        <div class="scroll-hint">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          <span>Scroll to see 3 versions</span>
+        </div>
+        <div class="scroll-sim__track" style="min-height:200vh">
+          <div class="scroll-sim__sticky">
+            <div id="tip2-versions"></div>
+            <div class="scroll-sim__progress-bar"><div class="scroll-sim__progress-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout--success" style="margin-top:var(--space-md)"><strong>Key takeaway</strong> Output tokens cost 5x more than input tokens. A 10-word instruction like "keep it under 50 words" can save you 80% on output costs.</div>
+    </article>
+
+    <!-- ===== TIP 3: BE SPECIFIC ===== -->
+    <article class="card card--interactive animate-on-scroll" id="tip3">
+      <h3>Tip 3: Be Specific, Cut Filler</h3>
+      <p>Write like you are emailing a busy executive — every word earns its place. The real savings come from removing filler paragraphs and adding specific requirements upfront.</p>
+
+      <h4 style="margin:var(--space-lg) 0 var(--space-sm)">Edit and compare</h4>
+      <div class="grid-2">
+        <div>
+          <div class="side-label side-label--expensive">Wordy prompt</div>
+          <textarea id="tip3-before" oninput="updateTip3()">Hey! So I have this project update document and I was wondering if you could maybe help me pull out the important parts? It's for my manager and I want it to look good. Thanks so much! Oh and also can you make it not too long? Maybe like a page or so? I'm not sure what format would be best but whatever you think works!</textarea>
+          <div style="font-size:0.85rem;margin-top:var(--space-xs)">Tokens: <strong id="tip3-before-tokens">0</strong> | Cost: <strong id="tip3-before-cost">$0</strong></div>
+        </div>
+        <div>
+          <div class="side-label side-label--savings">Specific prompt</div>
+          <textarea id="tip3-after" oninput="updateTip3()">Summarize this project update into 5 bullet points for a VP audience. Focus on: milestone progress, key risks, next steps. Keep under 200 words.</textarea>
+          <div style="font-size:0.85rem;margin-top:var(--space-xs)">Tokens: <strong id="tip3-after-tokens">0</strong> | Cost: <strong id="tip3-after-cost">$0</strong></div>
+        </div>
+      </div>
+      <div class="comparison-bar"><span class="savings" id="tip3-savings-text"></span></div>
+
+      <h4 style="margin:var(--space-xl) 0 var(--space-sm)">Exercise: Trim the fat</h4>
+      <p>Click on filler words and phrases to remove them. Watch the token count drop.</p>
+      <div class="card" style="background:var(--color-bg)">
+        <div id="trim-exercise" style="font-size:1rem;line-height:2"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:var(--space-md);flex-wrap:wrap;gap:var(--space-sm)">
+          <div>Original: <strong id="trim-original-count">0</strong> tokens | Current: <strong id="trim-current-count">0</strong> tokens</div>
+          <div style="font-weight:700;color:var(--color-success)" id="trim-savings">0% saved</div>
+          <button class="btn btn--outline btn--small no-print" onclick="resetTrimExercise()">Reset</button>
+        </div>
+      </div>
+
+      <div class="callout">This is NOT about being rude. "Please summarize" and "Summarize" differ by 1 token (fractions of a cent). The real savings come from removing filler paragraphs and adding specific requirements so the AI does not have to guess.</div>
+      <div class="callout callout--success"><strong>Key takeaway</strong> Specific prompts save tokens twice: your input is shorter, AND the AI's output is more focused because it knows exactly what you want.</div>
+    </article>
+
+    <!-- ===== TIP 4: BATCH QUESTIONS ===== -->
+    <article class="card card--interactive animate-on-scroll" id="tip4">
+      <h3>Tip 4: Batch Related Questions</h3>
+      <p>Do not send 3 separate emails when one email with 3 numbered questions will do.</p>
+
+      <div class="scroll-sim" id="tip4-sim">
+        <div class="scroll-hint">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          <span>Scroll to compare</span>
+        </div>
+        <div class="scroll-sim__track" style="min-height:180vh">
+          <div class="scroll-sim__sticky">
+            <div class="grid-2">
+              <div>
+                <div class="side-label side-label--expensive">3 separate messages</div>
+                <div id="tip4-separate"></div>
+                <div style="margin-top:var(--space-sm);font-size:0.85rem;padding:var(--space-sm);background:var(--color-danger-light);border-radius:var(--radius);text-align:center">
+                  Total: <strong id="tip4-sep-tokens">0</strong> tokens | <strong id="tip4-sep-cost">$0</strong>
+                </div>
+              </div>
+              <div>
+                <div class="side-label side-label--savings">1 batched message</div>
+                <div id="tip4-batched"></div>
+                <div style="margin-top:var(--space-sm);font-size:0.85rem;padding:var(--space-sm);background:var(--color-success-light);border-radius:var(--radius);text-align:center">
+                  Total: <strong id="tip4-bat-tokens">0</strong> tokens | <strong id="tip4-bat-cost">$0</strong>
+                </div>
+              </div>
+            </div>
+            <div class="comparison-bar"><span class="savings" id="tip4-savings-text"></span></div>
+            <div class="scroll-sim__progress-bar"><div class="scroll-sim__progress-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout--warning"><strong>When NOT to batch</strong> If your questions are about completely different topics, use separate sessions instead. Mixing unrelated topics means carrying irrelevant context. See Tip 5.</div>
+      <div class="callout callout--success"><strong>Key takeaway</strong> Batching related questions into one message avoids paying the re-read tax multiple times for the same context.</div>
+    </article>
+
+    <!-- ===== TIP 5: NEW SESSION ===== -->
+    <article class="card card--interactive animate-on-scroll" id="tip5">
+      <h3>Tip 5: New Task = New Session</h3>
+      <p>When you start a new meeting, you do not bring the transcript of the last meeting and read it aloud first. The same applies to AI conversations.</p>
+
+      <div class="tip-compare">
+        <div class="tip-compare__side tip-compare__side--bad">
+          <div class="side-label side-label--expensive">Same session, new topic</div>
+          <div style="font-size:0.85rem;color:var(--color-danger);margin-top:var(--space-sm)">Room full of old papers</div>
+        </div>
+        <div class="tip-compare__side tip-compare__side--good">
+          <div class="side-label side-label--savings">Fresh session</div>
+          <div style="font-size:0.85rem;color:var(--color-success);margin-top:var(--space-sm)">Clean slate</div>
+        </div>
+      </div>
+
+      <div class="scroll-sim" id="tip5-sim">
+        <div class="scroll-hint">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          <span>Scroll to see the waste pile up</span>
+        </div>
+        <div class="scroll-sim__track" style="min-height:250vh">
+          <div class="scroll-sim__sticky">
+            <div id="tip5-payload" style="max-height:50vh;overflow-y:auto"></div>
+            <div class="stats-row" style="margin-top:var(--space-md)">
+              <div class="stat-box"><span class="stat-value" id="tip5-total">0</span><span class="stat-label">Total tokens sent</span></div>
+              <div class="stat-box" style="background:var(--color-danger-light)"><span class="stat-value" id="tip5-wasted">0</span><span class="stat-label">Wasted (old topic)</span></div>
+              <div class="stat-box" style="background:var(--color-success-light)"><span class="stat-value" id="tip5-useful">0</span><span class="stat-label">Useful (new topic)</span></div>
+              <div class="stat-box"><span class="stat-value" id="tip5-pct">0%</span><span class="stat-label">Waste ratio</span></div>
+            </div>
+            <div class="comparison-bar" id="tip5-alt" style="display:none"><span class="savings" id="tip5-alt-text"></span></div>
+            <div class="scroll-sim__progress-bar"><div class="scroll-sim__progress-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Decision tree -->
+      <h4 style="margin:var(--space-xl) 0 var(--space-sm)">Decision guide: Should you start a new session?</h4>
+      <div class="decision-tree">
+        <div class="decision-node decision-node--question">Are you changing topics?</div>
+        <div class="decision-arrow">&#8595;</div>
+        <div class="decision-branch">
+          <div>
+            <div style="text-align:center;font-size:0.8rem;font-weight:600;margin-bottom:var(--space-xs);color:var(--color-success)">YES</div>
+            <div class="decision-node decision-node--yes">Start a new session</div>
+          </div>
+          <div>
+            <div style="text-align:center;font-size:0.8rem;font-weight:600;margin-bottom:var(--space-xs);color:var(--color-warning)">NO</div>
+            <div class="decision-node decision-node--question">Is the conversation getting long? (10+ messages)</div>
+            <div class="decision-arrow" style="text-align:center">&#8595;</div>
+            <div class="decision-branch">
+              <div>
+                <div style="text-align:center;font-size:0.8rem;font-weight:600;margin-bottom:var(--space-xs);color:var(--color-success)">YES</div>
+                <div class="decision-node decision-node--yes" style="font-size:0.8rem">Start fresh with a summary of key decisions</div>
+              </div>
+              <div>
+                <div style="text-align:center;font-size:0.8rem;font-weight:600;margin-bottom:var(--space-xs);color:var(--color-warning)">NO</div>
+                <div class="decision-node decision-node--no">Continue the conversation</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout--success"><strong>Key takeaway</strong> When you switch to a new topic, start a new session. Every token of old, irrelevant history is money wasted.</div>
+    </article>
+
+    <!-- ===== TIP 6: RIGHT MODEL (NEW) ===== -->
+    <article class="card card--interactive animate-on-scroll" id="tip6">
+      <h3>Tip 6: Pick the Right Model for the Job</h3>
+      <p>You would not hire a lawyer to proofread a lunch order. The same logic applies to AI models. Simpler tasks should use cheaper, faster models.</p>
+
+      <!-- Model tiers scroll reveal -->
+      <div class="scroll-sim" id="tip6-tiers-sim">
+        <div class="scroll-hint">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          <span>Scroll to see the tiers</span>
+        </div>
+        <div class="scroll-sim__track" style="min-height:180vh">
+          <div class="scroll-sim__sticky">
+            <div id="tip6-tiers">
+              <div class="model-tier">
+                <div class="model-tier__icon" style="background:var(--color-success-light);color:var(--color-success)">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L2 10l7 3 3 7z"/></svg>
+                </div>
+                <div class="model-tier__body">
+                  <div class="model-tier__name" style="color:var(--color-success)">Haiku — The Intern</div>
+                  <div class="model-tier__desc">Fast, good enough for routine work. Quick lookups, simple rewrites, format conversions, brainstorming.</div>
+                  <div class="model-tier__price">$0.80 / $4.00 per MTok (input / output)</div>
+                </div>
+              </div>
+              <div class="model-tier">
+                <div class="model-tier__icon" style="background:var(--color-accent-light);color:var(--color-accent)">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                </div>
+                <div class="model-tier__body">
+                  <div class="model-tier__name" style="color:var(--color-accent)">Sonnet — The Generalist</div>
+                  <div class="model-tier__desc">Handles 90% of your work. Writing emails, summarizing reports, code help, analysis.</div>
+                  <div class="model-tier__price">$3.00 / $15.00 per MTok (input / output)</div>
+                </div>
+              </div>
+              <div class="model-tier">
+                <div class="model-tier__icon" style="background:var(--color-warning-light);color:var(--color-warning)">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
+                </div>
+                <div class="model-tier__body">
+                  <div class="model-tier__name" style="color:var(--color-warning)">Opus — The Specialist</div>
+                  <div class="model-tier__desc">Expensive, save for hard problems. Complex strategy, nuanced legal review, multi-step reasoning.</div>
+                  <div class="model-tier__price">$15.00 / $75.00 per MTok (input / output)</div>
+                </div>
+              </div>
+            </div>
+            <div class="scroll-sim__progress-bar"><div class="scroll-sim__progress-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Task sorter -->
+      <div class="task-sorter">
+        <h4>Match each task to the right model</h4>
+        <p>Click a task, then click the model bucket where it belongs. After placing all 6, you will see the results.</p>
+        <div class="task-cards" id="tip6-task-cards"></div>
+        <div class="task-buckets">
+          <div class="task-bucket" data-model="haiku" onclick="">
+            <div class="task-bucket__title" style="color:var(--color-success)">Haiku ($0.80/$4)</div>
+            <div class="task-bucket__items"></div>
+          </div>
+          <div class="task-bucket" data-model="sonnet" onclick="">
+            <div class="task-bucket__title" style="color:var(--color-accent)">Sonnet ($3/$15)</div>
+            <div class="task-bucket__items"></div>
+          </div>
+          <div class="task-bucket" data-model="opus" onclick="">
+            <div class="task-bucket__title" style="color:var(--color-warning)">Opus ($15/$75)</div>
+            <div class="task-bucket__items"></div>
+          </div>
+        </div>
+        <div id="tip6-results" style="display:none"></div>
+        <button class="btn btn--outline btn--small no-print" onclick="resetTaskSorter()">Reset sorter</button>
+      </div>
+
+      <div class="callout callout--success"><strong>Key takeaway</strong> Use the cheapest model that can handle the task. Most routine work belongs on Haiku or Sonnet. Save Opus for genuinely complex problems.</div>
+    </article>
+
+    <!-- ===== TIP 7: FILE UPLOADS (NEW) ===== -->
+    <article class="card card--interactive animate-on-scroll" id="tip7">
+      <h3>Tip 7: Watch Your File and Image Uploads</h3>
+      <p>Bringing a filing cabinet to a meeting when you only need one page. That is what uploading entire files does to your token bill.</p>
+
+      <div class="scroll-sim" id="tip7-sim">
+        <div class="scroll-hint">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          <span>Scroll to see the scenarios</span>
+        </div>
+        <div class="scroll-sim__track" style="min-height:200vh">
+          <div class="scroll-sim__sticky">
+            <div id="tip7-scenarios"></div>
+            <div class="scroll-sim__progress-bar"><div class="scroll-sim__progress-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout--danger" style="margin-top:var(--space-md)"><strong>Rule of thumb</strong> Images and files get converted to tokens too. A single high-res screenshot can cost as much as 800 words of text. Before uploading: crop, extract only what you need, and prefer pasting text over screenshots of text.</div>
+      <div class="callout callout--success"><strong>Key takeaway</strong> Only send the AI what it needs to see. Crop images, extract relevant pages, and paste text instead of images of text.</div>
+    </article>
+  </div>
+</section>
+
+<!-- ========== SECTION 4: CHEAT SHEET ========== -->
+<section id="cheat-sheet">
+  <div class="container">
+    <div class="animate-on-scroll">
+      <h2>Quick Reference Cheat Sheet</h2>
+      <p>A one-page summary. Print it and keep it at your desk.</p>
+    </div>
+
+    <div class="card animate-on-scroll" id="cheat-sheet-content">
+      <h3 style="text-align:center;margin-bottom:var(--space-lg)">AI Token Cost-Saving Cheat Sheet</h3>
+
+      <div class="cheat-grid">
+        <!-- 1 -->
+        <div class="cheat-item">
+          <div class="cheat-icon" style="background:var(--color-accent-light);color:var(--color-accent)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
+          <div>
+            <strong>1. Write a brief, not a chat</strong>
+            <div style="font-size:0.85rem;color:var(--color-text-muted)">One detailed prompt beats 6 back-and-forth messages. Save up to 79% of tokens.</div>
+          </div>
+        </div>
+        <!-- 2 -->
+        <div class="cheat-item">
+          <div class="cheat-icon" style="background:var(--color-danger-light);color:var(--color-danger)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+          </div>
+          <div>
+            <strong>2. Tell the AI how long to talk</strong>
+            <div style="font-size:0.85rem;color:var(--color-text-muted)">Output costs 5x more than input. "Keep it under 50 words" can save 80%+ on output.</div>
+          </div>
+        </div>
+        <!-- 3 -->
+        <div class="cheat-item">
+          <div class="cheat-icon" style="background:var(--color-success-light);color:var(--color-success)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          </div>
+          <div>
+            <strong>3. Be specific, cut filler</strong>
+            <div style="font-size:0.85rem;color:var(--color-text-muted)">Remove vague filler. Add specific requirements. Shorter input, more focused output.</div>
+          </div>
+        </div>
+        <!-- 4 -->
+        <div class="cheat-item">
+          <div class="cheat-icon" style="background:var(--color-warning-light);color:var(--color-warning)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+          </div>
+          <div>
+            <strong>4. Batch related questions</strong>
+            <div style="font-size:0.85rem;color:var(--color-text-muted)">One message with 3 questions beats 3 separate messages. Avoid the re-read tax.</div>
+          </div>
+        </div>
+        <!-- 5 -->
+        <div class="cheat-item">
+          <div class="cheat-icon" style="background:var(--color-accent-light);color:var(--color-accent)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+          </div>
+          <div>
+            <strong>5. New task = new session</strong>
+            <div style="font-size:0.85rem;color:var(--color-text-muted)">Switching topics? Start fresh. Do not carry irrelevant history forward.</div>
+          </div>
+        </div>
+        <!-- 6 -->
+        <div class="cheat-item">
+          <div class="cheat-icon" style="background:var(--color-success-light);color:var(--color-success)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+          </div>
+          <div>
+            <strong>6. Pick the right model</strong>
+            <div style="font-size:0.85rem;color:var(--color-text-muted)">Haiku for simple tasks, Sonnet for most work, Opus only for complex reasoning.</div>
+          </div>
+        </div>
+        <!-- 7 -->
+        <div class="cheat-item" style="grid-column:1/-1">
+          <div class="cheat-icon" style="background:var(--color-danger-light);color:var(--color-danger)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div>
+            <strong>7. Watch file and image uploads</strong>
+            <div style="font-size:0.85rem;color:var(--color-text-muted)">Crop images, extract relevant pages, paste text instead of screenshots. A full PDF can cost 15x more than the 2 pages you need.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pricing table -->
+      <h4 style="margin-top:var(--space-xl);margin-bottom:var(--space-sm)">Model Pricing Reference</h4>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
+          <thead>
+            <tr style="border-bottom:2px solid var(--color-border)">
+              <th style="text-align:left;padding:var(--space-sm)">Model</th>
+              <th style="text-align:right;padding:var(--space-sm)">Input / MTok</th>
+              <th style="text-align:right;padding:var(--space-sm)">Output / MTok</th>
+              <th style="text-align:right;padding:var(--space-sm)">Output multiplier</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid var(--color-border)">
+              <td style="padding:var(--space-sm)">Claude Haiku</td>
+              <td style="text-align:right;padding:var(--space-sm)">$0.80</td>
+              <td style="text-align:right;padding:var(--space-sm)">$4.00</td>
+              <td style="text-align:right;padding:var(--space-sm)">5x more</td>
+            </tr>
+            <tr style="border-bottom:1px solid var(--color-border)">
+              <td style="padding:var(--space-sm)">Claude Sonnet</td>
+              <td style="text-align:right;padding:var(--space-sm)">$3.00</td>
+              <td style="text-align:right;padding:var(--space-sm)">$15.00</td>
+              <td style="text-align:right;padding:var(--space-sm)">5x more</td>
+            </tr>
+            <tr>
+              <td style="padding:var(--space-sm)">Claude Opus</td>
+              <td style="text-align:right;padding:var(--space-sm)">$15.00</td>
+              <td style="text-align:right;padding:var(--space-sm)">$75.00</td>
+              <td style="text-align:right;padding:var(--space-sm)">5x more</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="text-align:center;margin-top:var(--space-xl)">
+        <button class="btn btn--primary no-print" onclick="window.print()">Print this cheat sheet</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== FOOTER ========== -->
+<footer>
+  <div class="container">
+    <p>Built for internal training</p>
+    <p><a href="https://www.anthropic.com/pricing" target="_blank" rel="noopener">Claude API Pricing</a></p>
+    <p style="margin-top:var(--space-sm);opacity:0.7">All token counts and costs shown are approximations for educational purposes.</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
